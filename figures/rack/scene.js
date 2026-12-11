@@ -44,9 +44,9 @@ const ITEMS = {
 
 const INFO = {
   p1: { name: "Radial Power-1", where: "U1", role: "Power conditioner. Everything in the rack plugs in here, directly or through the UPS.", detail: "3 front outlets stay live when the switch is off. 8 rear outlets follow the front switch." },
-  ups: { name: "CyberPower 1000VA UPS", where: "U2", role: "Recording insurance. Carries only the Constellation, HyperDeck and network switch.", detail: "Fed from the Power-1, so it's conditioned too." },
-  spare: { name: "Spare space", where: "U3 to U8 (6U)", role: "Open. See open question 2.", detail: "" },
-  sw: { name: "TP-Link TL-SG1016PE", where: "U9", role: "16-port gigabit switch, ports 1 to 8 are PoE+. Powers the PTZ over its Cat6.", detail: "Ports are on the front panel, so the patch cables pass through the gap beside the rails. See note 5." },
+  ups: { name: "CyberPower 1000VA UPS", where: "U2", role: "Carries the Constellation, HyperDeck and network switch.", detail: "" },
+  spare: { name: "Open space", where: "U3 to U8", role: "", detail: "" },
+  sw: { name: "TP-Link TL-SG1016PE", where: "U9", role: "16-port gigabit switch, ports 1 to 8 are PoE+. Powers the PTZ over its Cat6.", detail: "" },
   shelf: { name: "Shelf", where: "U10", role: "Holds the HyperDeck and the Resi encoder side by side.", detail: "" },
   hyper: { name: "HyperDeck Studio HD Plus", where: "U10 shelf, left", role: "Local recording of program, on the UPS.", detail: "Program SDI from Constellation out 1." },
   resi: { name: "Resi encoder", where: "U10 shelf, right", role: "Streams program to the web.", detail: "Program SDI from Constellation out 2. Needs internet through the switch." },
@@ -54,33 +54,23 @@ const INFO = {
   nova: { name: "NovaStar LED processor", where: "U12 to U13 (2U)", role: "Drives the LED wall from program SDI.", detail: "Program SDI from Constellation out 3. Cat6 outputs to the wall's receiving cards." },
   drawer: { name: "Locking drawer", where: "U14 to U16 (3U)", role: "Five comms headsets, director headphones, team badges.", detail: "" },
   comms: { name: "Comms shelf", where: "U17", role: "Solidcom C1 Pro 8-slot charging case.", detail: "" },
-  solidcom: { name: "Solidcom C1 Pro charging case", where: "U17 shelf", role: "Charges the comms headsets between services.", detail: "Could live on a front Power-1 outlet so it charges with the rack switched off. See note 7." },
-  director: { name: "Director shelf", where: "U18", role: "Stores the streaming MacBook, Stream Deck XL and booth monitor loose for transport.", detail: "On a service day they move to the director desk." },
+  solidcom: { name: "Solidcom C1 Pro charging case", where: "U17 shelf", role: "Charges the comms headsets.", detail: "" },
+  director: { name: "Director shelf", where: "U18", role: "Streaming MacBook, Stream Deck XL, booth monitor.", detail: "" },
   ptz: { name: "Cam 3 · Canon CR-N300 PTZ", where: "On top of the case", role: "PTZ camera. SDI to the Constellation, powered and controlled over one Cat6 (PoE+).", detail: "" },
-  cosmo: { name: "Cosmo C2 receiver", where: "On top of the case (shown)", role: "Receives Cam 2 and Cam 4 wirelessly, outputs each on its own SDI.", detail: "Shown on the case top for antenna line of sight. Mount location not decided." },
-  mc: { name: "Micro Converter SDI to HDMI", where: "Rear rail, U5 (shown)", role: "Turns the multiview SDI into HDMI for the booth monitor.", detail: "Mount location not decided. See note 4." },
-  desk: { name: "Director desk", where: "Beside the rack", role: "The front case lid on legs. The rear lid becomes a second side table.", detail: "" },
+  cosmo: { name: "Cosmo C2 receiver", where: "Rack", role: "Receives Cam 2 and Cam 4 wirelessly, outputs each on its own SDI.", detail: "" },
+  mc: { name: "Micro Converter SDI to HDMI", where: "Rack rear", role: "Turns the multiview SDI into HDMI for the booth monitor.", detail: "" },
+  desk: { name: "Director desk", where: "Case lid", role: "", detail: "" },
   mbp: { name: "Booth MacBook", where: "Director desk", role: "Streaming MacBook. Runs ATEM Software Control and Companion for the Stream Deck.", detail: "Wired to the switch with a USB-C Ethernet adapter." },
   sdxl: { name: "Stream Deck XL", where: "Director desk", role: "Button panel for Companion.", detail: "USB to the booth MacBook." },
   mon: { name: "Booth monitor", where: "Director desk", role: "Shows the Constellation multiview.", detail: "HDMI from the Micro Converter." },
   cam1: { name: "Cam 1 · Blackmagic Studio Camera G2", where: "At the booth", role: "Main camera on a tripod.", detail: "SDI home run to Constellation in 1." },
   cam2: { name: "Cam 2 · slider", where: "Room", role: "Slider camera with a Cosmo C2 transmitter.", detail: "Arrives on Cosmo C2 SDI output A." },
   cam4: { name: "Cam 4 · roaming monopod", where: "Room", role: "Handheld monopod camera with a Cosmo C2 transmitter.", detail: "Arrives on Cosmo C2 SDI output B." },
-  propres: { name: "ProPresenter MacBook", where: "ProPresenter station", role: "Sends lyrics and graphics as fill and key on two SDI lines.", detail: "Likely a DeckLink Duo 2 in a Thunderbolt PCIe enclosure. Not decided. See note 3." },
+  propres: { name: "ProPresenter MacBook", where: "ProPresenter station", role: "Sends lyrics and graphics as fill and key on two SDI lines.", detail: "Fill and key from a DeckLink Duo 2." },
   foh: { name: "FOH board", where: "Front of house", role: "Sends the livestream mix, balanced, to the Constellation's analog audio input.", detail: "" },
-  wall: { name: "Booth wall", where: "Nearest wall", role: "AC power for the Power-1, and a building network drop for the switch uplink.", detail: "Network drop not confirmed. See note 6." },
+  wall: { name: "Wall power", where: "Nearest outlet", role: "Feeds the Power-1.", detail: "" },
   led: { name: "LED wall", where: "Stage", role: "Shows program from the NovaStar.", detail: "" },
 };
-
-const FLAGS = [
-  { n: 1, primary: true, text: "18U enough, or go bigger?", at: [11, -14, TOP], body: "Today's list uses 12U with 6U spare. A bigger case is heavier and taller, and the director shelf gets harder to reach." },
-  { n: 2, primary: true, text: "6U spare: what fills it?", at: [6.5, FRONT, uz(7)], body: "Ideas to weigh: a second recorder, an audio interface or mixer, a patch panel for SDI and Cat6, or vented blanks for airflow." },
-  { n: 3, at: "propres", body: "Fill and key: a DeckLink Duo 2 can send both, but it's a PCIe card, so the MacBook needs a Thunderbolt PCIe enclosure. Confirm the ProPresenter version supports alpha key out." },
-  { n: 4, at: "mc", body: "Where does the Micro Converter live? Shown on the rear rail. It needs USB power from the rack." },
-  { n: 5, at: "sw", body: "The TL-SG1016PE has its ports on the front. Run patch cables through the side gap (shown), or mount it reversed and run its power cord to the front?" },
-  { n: 6, at: "wall", body: "Resi needs internet. Is there a building network drop at the booth? Switch port 16 is shown as the uplink." },
-  { n: 7, at: "p1", body: "The Power-1's 8 rear outlets are all used. Moving the Solidcom charger to a front outlet frees one, and it charges with the rack off." },
-];
 
 // ---------- ports
 
@@ -181,7 +171,6 @@ function outsidePorts() {
   port("propres", "key", "DeckLink SDI 2 (key)", "bnc", faceY(-60, -1), 28.4, 30.3);
   port("foh", "out", "Livestream send (XLR)", "xlr", faceX(-8, -1), -63, 28);
   port("wall", "ac", "AC outlet", "outlet", faceX(-18, -1), -29, 14);
-  port("wall", "net", "Network drop", "rj45", faceX(-18, -1), -32.6, 14);
   port("led", "in", "Receiving card input", "rj45", faceX(-58, -1), -45, 10);
 }
 
@@ -210,7 +199,6 @@ const CABLES = [
   ["sw.p2", "atem.eth", "net", "Switcher control"],
   ["sw.p3", "resi.eth", "net", "Stream out"],
   ["sw.p4", "mbp.eth", "net", "ATEM Software Control, Companion"],
-  ["sw.p16", "wall.net", "net", "Internet uplink (to confirm)"],
   ["mbp.usb", "sdxl.usb", "net", "Stream Deck, USB", "usb"],
   ["wall.ac", "p1.in", "power", "Wall to conditioner"],
   ["p1.o1", "ups.in", "power", "Conditioner to UPS"],
@@ -342,10 +330,8 @@ function frontOf(unit) {
     line(quad(F, -8.8, 8.8, z0 + 0.3, z1 - 0.3), "faint");
     line(quad(F, -4, 4, zm + 0.6, zm + 1.1), "mid");
     line(faceRing(F, 6.8, zm + 0.85, 0.25), "mid");
-    text(0, zm - 1.2, "headsets · headphones · badges", { size: 0.5, tone: "lo", anchor: "middle" });
   } else if (unit.kind === "tray") {
     line(quad(F, -3, 3, z0 + 0.25, z0 + 0.55), "mid");
-    text(0, z1 - 0.3, "stores MacBook · Stream Deck XL · monitor", { size: 0.42, tone: "lo", anchor: "middle" });
   }
   return out.join("");
 }
@@ -380,8 +366,6 @@ function rearOfUnit(unit) {
   const z1 = uz(unit.u + unit.h);
   const out = [glyphsOf(unit.id)];
   if (unit.kind === "atem") {
-    out.push(faceText(f, 8.3, z0 + 0.08, "IN 1–20", { size: 0.28, tone: "lo" }));
-    out.push(faceText(f, 0.8, z0 + 0.08, "OUT 1–12", { size: 0.28, tone: "lo" }));
   }
   if (unit.kind === "nova") out.push(vents(f, -5.6, z0 + 0.4, z1 - 0.4, 10, 0.35));
   if (unit.kind === "ups") out.push(vents(f, -4.4, z0 + 0.3, z1 - 0.3, 14, 0.3));
@@ -429,7 +413,6 @@ function drawSpare(unit) {
   const f = sees(F) ? F : faceY(-13, -1);
   out.push(`<path class="rk-spare" d="${quad(f, -RAIL + 0.2, RAIL - 0.2, z0 + 0.15, z1 - 0.15)}"/>`);
   for (let n = 1; n < unit.h; n++) out.push(L(seg(worldOn(f, -RAIL + 0.2, z0 + n * UH), worldOn(f, RAIL - 0.2, z0 + n * UH)), { tone: "faint", dashed: true }));
-  out.push(faceText(f, 0, (z0 + z1) / 2 - 0.4, "6U SPARE", { size: 1.2, tone: "mid", anchor: "middle" }));
   return `<g class="rk-hit" data-id="spare">${out.join("")}</g>`;
 }
 
@@ -618,7 +601,7 @@ function outside() {
   {
     const out = [];
     out.push(box(-18, -36, 0, -16.5, -26, 24, { tone: "lo" }, 0));
-    out.push(L(quad(faceX(-18, -1), -30, -28, 12.6, 15.4) + quad(faceX(-18, -1), -33.7, -31.5, 13.1, 14.9), { tone: "mid" }));
+    out.push(L(quad(faceX(-18, -1), -30, -28, 12.6, 15.4), { tone: "mid" }));
     out.push(glyphsOf("wall"));
     push("wall", [-17, -31, 12], out.join(""));
   }
@@ -743,60 +726,53 @@ function routeOf(cable) {
 
 const ROUTES = CABLES.map(routeOf);
 
-// ---------- labels and flags (screen space)
+// ---------- labels (screen space)
 
 const FRONT_LABELS = [
-  { id: "ptz", text: "Cam 3 · Canon CR-N300 PTZ", at: [-3.3, 6.8, TOP + 4] },
+  { id: "ptz", text: "Cam 3 · Canon CR-N300", at: [-3.3, 6.8, TOP + 4] },
   { id: "cosmo", text: "Cosmo C2 receiver", at: [-9, -9.5, TOP + 1] },
-  ...UNITS.map((u) => ({ id: u.id, unit: u })).reverse(),
+  ...UNITS.filter((u) => !u.spare).map((u) => ({ id: u.id, unit: u })).reverse(),
 ];
 
 const UNIT_LABEL = {
   director: "Director shelf",
-  comms: "Comms shelf · Solidcom charging case",
-  drawer: "Locking drawer · headsets, badges",
+  comms: "Solidcom C1 Pro charging case",
+  drawer: "Locking drawer",
   nova: "NovaStar LED processor",
   atem: "ATEM 2 M/E Constellation HD",
-  shelf: "Shelf · HyperDeck HD Plus + Resi",
-  sw: "TP-Link TL-SG1016PE · 8× PoE+",
-  spare: "Spare · 6U open",
+  shelf: "HyperDeck Studio HD Plus + Resi encoder",
+  sw: "TP-Link TL-SG1016PE",
   ups: "CyberPower 1000VA UPS",
   p1: "Radial Power-1 conditioner",
 };
 const uRange = (u) => (u.h > 1 ? `U${u.u + u.h - 1}–${u.u}` : `U${u.u}`);
 
 const RIGHT_LABELS = [
-  { id: "mon", text: "Booth monitor · multiview", at: [38.5, -5, 40] },
-  { id: "mbp", text: "Booth MacBook · ATEM control + Companion", at: [33, 3, 34] },
+  { id: "mon", text: "Booth monitor", at: [38.5, -5, 40] },
+  { id: "mbp", text: "Streaming MacBook", at: [33, 3, 34] },
   { id: "sdxl", text: "Stream Deck XL", at: [39.2, 6, 29.6] },
-  { id: "desk", text: "Director desk · front lid on legs", at: [40, 14, 27.5] },
+  { id: "desk", text: "Director desk", at: [40, 14, 27.5] },
 ];
 
 const OUT_LABELS = [
   { id: "cam1", text: "Cam 1 · Studio Camera G2", at: [30, -30, 47], dy: -10 },
   { id: "cam2", text: "Cam 2 · slider", at: [48.5, -52, 40], dy: -8 },
   { id: "cam4", text: "Cam 4 · monopod", at: [54.3, -26, 53], dy: -8 },
-  { id: "propres", text: "ProPresenter + DeckLink Duo 2?", at: [20, -54, 36], dy: -14 },
+  { id: "propres", text: "ProPresenter + DeckLink Duo 2", at: [20, -54, 36], dy: -14 },
   { id: "foh", text: "FOH board", at: [1, -65, 30], dy: -10 },
-  { id: "wall", text: "Wall · AC + network drop", at: [-14, -36.5, 24], dy: -8 },
+  { id: "wall", text: "Wall power", at: [-14, -36.5, 24], dy: -8 },
   { id: "led", text: "LED wall", at: [-42, -21, 34.5], dy: -8 },
   { id: "desk", text: "Director desk", at: [28, 3, 42.5], dy: -6 },
-  { id: "ptz", text: "PTZ", at: [0, 6.8, TOP + 7.5], dy: -6 },
-  { id: "cosmo", text: "Cosmo RX", at: [-6, -9.5, TOP + 6.2], dy: -6 },
+  { id: "ptz", text: "Cam 3 · PTZ", at: [0, 6.8, TOP + 7.5], dy: -6 },
+  { id: "cosmo", text: "Cosmo C2 RX", at: [-6, -9.5, TOP + 6.2], dy: -6 },
 ];
-
-const flagAt = (flag) => {
-  if (Array.isArray(flag.at)) return flag.at;
-  const spots = { propres: [29.6, -60, 31.6], mc: [4.8, -14.4, uz(5) + 0.9], sw: [GAP_X, FRONT - 2, uz(9) + 1.7], wall: [-17.25, -31, 24], p1: [-5, 4, uz(1) + 1.5] };
-  return spots[flag.at];
-};
 
 // ---------- camera
 
 const PRESETS = {
-  front: { label: "Front · every unit labeled" },
+  front: { label: "Front" },
   rear: { label: "Rear · signal flow" },
-  io: { label: "Rear · rack I/O close-up" },
+  io: { label: "Rear · rack I/O" },
 };
 
 const RACK_POINTS = [...boxCorners(CASE, 0, TOP + 7)];
@@ -835,6 +811,7 @@ const state = {
 };
 
 const stage = document.querySelector("[data-stage]");
+document.body.toggleAttribute("data-embedded", window.top !== window);
 const svg = stage.querySelector("svg");
 const sceneLayer = svg.querySelector("[data-scene]");
 const tip = document.querySelector("[data-tip]");
@@ -936,29 +913,18 @@ function overlay(rearness, closeness) {
   }
   const near = rearness * closeness;
   if (near > 0.02) {
-    const rights = UNITS.map((u) => {
+    const rights = UNITS.filter((u) => !u.spare).map((u) => {
       const zm = (uz(u.u) + uz(u.u + u.h)) / 2;
       const y = u.spare ? -13 : u.kind === "shelf" ? FRONT - 9 : rearOf(u);
       return { id: u.id, text: UNIT_LABEL[u.id], u: uRange(u), at: [-BODY, y, zm] };
     }).reverse();
-    const spareAt = rights.findIndex((r) => r.id === "spare");
-    rights.splice(spareAt + 1, 0, { id: "mc", text: "Micro Converter SDI → HDMI", at: [3.2, -14.4, uz(5) + 0.45] });
-    rights.unshift({ id: "ptz", text: "Cam 3 · CR-N300 PTZ", at: [-1.5, 3.5, TOP + 2] }, { id: "cosmo", text: "Cosmo C2 receiver", at: [-9, -13, TOP + 0.8] });
+    rights.splice(rights.findIndex((r) => r.id === "ups"), 0, { id: "mc", text: "Micro Converter SDI to HDMI", at: [3.2, -14.4, uz(5) + 0.45] });
+    rights.unshift({ id: "ptz", text: "Cam 3 · Canon CR-N300", at: [-1.5, 3.5, TOP + 2] }, { id: "cosmo", text: "Cosmo C2 receiver", at: [-9, -13, TOP + 0.8] });
     const maxX = Math.max(...RACK_POINTS.map((p) => at(p)[0]));
     const placed = labelBlock(rights, 1, () => maxX + 26);
     out.push(`<g class="rk-labels" style="opacity:${near.toFixed(3)}">`);
     for (const l of placed) out.push(`<g class="rk-label rk-hit" data-id="${l.id}"${dimmed(l.id)}><path class="rk-leader" d="M${l.p[0].toFixed(1)} ${l.p[1].toFixed(1)}L${l.elbow.toFixed(1)} ${l.y.toFixed(1)}L${l.x.toFixed(1)} ${l.y.toFixed(1)}"/><circle class="rk-dot" cx="${l.p[0].toFixed(1)}" cy="${l.p[1].toFixed(1)}" r="1.6"/><text x="${l.tx.toFixed(1)}" y="${(l.y + 3.5).toFixed(1)}">${l.u ? `<tspan class="rk-u">${l.u}</tspan>  ` : ""}${l.text}</text></g>`);
     out.push(`</g>`);
-  }
-  for (const flag of FLAGS) {
-    const show = flag.primary ? 1 : rearness;
-    if (show < 0.05) continue;
-    const [x, y] = at(flagAt(flag));
-    const lift = flag.primary ? 34 : 22;
-    const r = flag.primary ? 9 : 7.5;
-    const label = flag.primary ? `<text class="rk-flag-text" x="${(x + r + 6).toFixed(1)}" y="${(y - lift + 4).toFixed(1)}">${flag.text}</text>` : "";
-    const bg = flag.primary ? `<rect class="rk-flag-bg" x="${(x + r + 1).toFixed(1)}" y="${(y - lift - 9).toFixed(1)}" width="${(flag.text.length * 6.6 + 12).toFixed(0)}" height="18" rx="3"/>` : "";
-    out.push(`<g class="rk-flag" data-flag="${flag.n}" style="opacity:${show.toFixed(3)}"><path class="rk-flag-stem" d="M${x.toFixed(1)} ${y.toFixed(1)}V${(y - lift + r).toFixed(1)}"/><circle class="rk-flag-root" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2"/>${bg}<circle class="rk-flag-pin" cx="${x.toFixed(1)}" cy="${(y - lift).toFixed(1)}" r="${r}"/><text class="rk-flag-n" x="${x.toFixed(1)}" y="${(y - lift + 3.6).toFixed(1)}" text-anchor="middle">${flag.n}</text>${label}</g>`);
   }
   return out.join("");
 }
@@ -1069,7 +1035,7 @@ const portText = (id) => `${nameOf(ownerOf(id))}, ${PORTS[id].name}`;
 
 function panelFor(target) {
   if (!target) {
-    return `<p class="rk-panel-kicker">Discussion draft</p><h3>ProX 18U rolling rack</h3><p>Drag the drawing, or use the buttons, to turn the rack from the front to the back. Pinch or use + and − to zoom, then drag to pan. Tap any piece, cable or port to see what it connects to. Tap empty space to clear.</p><p class="rk-muted">Port layouts are simplified, and only the ports in use are colored.</p>`;
+    return `<p class="rk-panel-kicker">ProX T-18RSP24DST</p><h3>18U rolling rack</h3><p class="rk-muted">Tap any piece, cable or port.</p>`;
   }
   if (target.cable !== undefined) {
     const c = CABLES[target.cable];
@@ -1094,7 +1060,7 @@ function panelFor(target) {
         })
         .join("")
     : "";
-  return `<p class="rk-panel-kicker">${esc(info.where)}</p><h3>${esc(info.name)}</h3><p>${esc(info.role)}</p>${info.detail ? `<p class="rk-muted">${esc(info.detail)}</p>` : ""}${rows ? `<ul class="rk-conn">${rows}</ul>` : ""}`;
+  return `<p class="rk-panel-kicker">${esc(info.where)}</p><h3>${esc(info.name)}</h3>${info.role ? `<p>${esc(info.role)}</p>` : ""}${info.detail ? `<p class="rk-muted">${esc(info.detail)}</p>` : ""}${rows ? `<ul class="rk-conn">${rows}</ul>` : ""}`;
 }
 
 function refreshPanel() {
@@ -1138,8 +1104,17 @@ const zoom = { k: 1, x: 0, y: 0 };
 
 function applyZoom() {
   zoom.k = clamp(zoom.k, 1, MAX_ZOOM);
-  zoom.x = clamp(zoom.x, VIEW_W * (1 - zoom.k), 0);
-  zoom.y = clamp(zoom.y, VIEW_H * (1 - zoom.k), 0);
+  const v = visible();
+  const span = (lo, hi, size) => [Math.min(lo, hi - size), Math.max(lo, hi - size)];
+  const [xlo, xhi] = span(v.x0, v.x1, VIEW_W * zoom.k);
+  const [ylo, yhi] = span(v.y0, v.y1, VIEW_H * zoom.k);
+  if (zoom.k <= 1.0001) {
+    zoom.x = 0;
+    zoom.y = 0;
+  } else {
+    zoom.x = clamp(zoom.x, xlo, xhi);
+    zoom.y = clamp(zoom.y, ylo, yhi);
+  }
   sceneLayer.setAttribute("transform", `translate(${zoom.x.toFixed(2)} ${zoom.y.toFixed(2)}) scale(${zoom.k.toFixed(4)})`);
   stage.toggleAttribute("data-zoomed", zoom.k > 1.01);
   const reset = document.querySelector("[data-zoom='fit']");
@@ -1147,8 +1122,16 @@ function applyZoom() {
 }
 
 function viewPoint(clientX, clientY) {
-  const box = svg.getBoundingClientRect();
-  return [((clientX - box.left) / box.width) * VIEW_W, ((clientY - box.top) / box.height) * VIEW_H];
+  const m = svg.getScreenCTM();
+  return [(clientX - m.e) / m.a, (clientY - m.f) / m.d];
+}
+
+// The part of viewBox space the stage shows. It's wider or taller than the viewBox when the stage's shape differs.
+function visible() {
+  const box = stage.getBoundingClientRect();
+  const [x0, y0] = viewPoint(box.left, box.top);
+  const [x1, y1] = viewPoint(box.right, box.bottom);
+  return { x0, y0, x1, y1 };
 }
 
 function zoomAt([px, py], k) {
@@ -1159,7 +1142,10 @@ function zoomAt([px, py], k) {
   applyZoom();
 }
 
-const center = () => [VIEW_W / 2, VIEW_H / 2];
+const center = () => {
+  const v = visible();
+  return [(v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2];
+};
 
 stage.addEventListener(
   "wheel",
@@ -1225,9 +1211,9 @@ stage.addEventListener("pointermove", (event) => {
     if (!drag.moved) return;
     tip.hidden = true;
     if (drag.pan) {
-      const box = svg.getBoundingClientRect();
-      zoom.x = drag.zx + (dx / box.width) * VIEW_W;
-      zoom.y = drag.zy + (dy / box.height) * VIEW_H;
+      const m = svg.getScreenCTM();
+      zoom.x = drag.zx + dx / m.a;
+      zoom.y = drag.zy + dy / m.d;
       applyZoom();
       return;
     }
@@ -1330,7 +1316,6 @@ for (const b of document.querySelectorAll("[data-layer-toggle]")) {
 }
 document.addEventListener("click", (event) => {
   const row = event.target.closest("[data-row],[data-pick-cable]");
-  const flag = event.target.closest("[data-flag-item]");
   if (row) {
     const index = Number(row.dataset.row ?? row.dataset.pickCable);
     state.pick = { cable: index };
@@ -1341,16 +1326,6 @@ document.addEventListener("click", (event) => {
     render();
     if (row.dataset.row !== undefined) stage.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "center" });
   }
-  if (flag) {
-    const f = FLAGS.find((x) => x.n === Number(flag.dataset.flagItem));
-    if (typeof f.at === "string") {
-      state.pick = { id: f.at };
-      if (state.view === "front") setView(f.at === "propres" || f.at === "wall" ? "rear" : "io");
-    } else if (f.n === 2) state.pick = { id: "spare" };
-    else state.pick = null;
-    refreshPanel();
-    render();
-  }
 });
 
 // ---------- tables
@@ -1360,15 +1335,10 @@ function schedule() {
   body.innerHTML = CABLES.map((c) => `<tr data-row="${c.index}"><td class="rk-num">${c.index + 1}</td><td><span class="rk-chip-dot" data-layer="${c.layer}"></span>${LAYERS[c.layer].name}</td><td>${esc(portText(c.from))}</td><td>${esc(portText(c.to))}</td><td>${esc(c.label)}</td></tr>`).join("");
 }
 
-function flagList() {
-  const list = document.querySelector("[data-flags]");
-  list.innerHTML = FLAGS.map((f) => `<li data-flag-item="${f.n}"${f.primary ? " data-primary" : ""}><span class="rk-flag-badge">${f.n}</span><span>${f.primary ? `<b>${esc(f.text)}</b> ` : ""}${esc(f.body)}</span></li>`).join("");
-}
-
 schedule();
-flagList();
 refreshPanel();
 setView("front");
 state.cam = { ...state.goal };
 applyZoom();
 render();
+new ResizeObserver(() => applyZoom()).observe(stage);

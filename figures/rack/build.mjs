@@ -32,7 +32,7 @@ const CSS = `<style>
 [data-layer="audio"].rk-chip-dot{background:var(--rk-audio)}
 [data-layer="power"].rk-chip-dot{background:var(--rk-power)}
 .iso-plate{padding:46px 20px 44px}
-.rk-stage{position:relative;touch-action:pan-y;overflow:hidden;cursor:grab;outline:none;-webkit-user-select:none;user-select:none}
+.rk-stage{position:relative;aspect-ratio:1040/660;touch-action:pan-y;overflow:hidden;cursor:grab;outline:none;-webkit-user-select:none;user-select:none}
 .rk-stage:active{cursor:grabbing}
 .rk-stage[data-zoomed]{touch-action:none;cursor:move}
 .rk-hint-pan{display:none}
@@ -41,7 +41,10 @@ const CSS = `<style>
 .rk-icon{min-width:34px;justify-content:center;font-size:15px;padding:6px 10px}
 .rk-btn:disabled{opacity:.35;cursor:default}
 .rk-btn[hidden]{display:none}
-:fullscreen .iso-page{width:min(1400px,100% - 32px);margin:16px auto}
+:fullscreen .iso-page{width:min(1600px,100% - 32px);margin:16px auto}
+.rk-stage .iso-svg{width:100%;height:100%}
+@media (max-width:700px){.rk-stage{aspect-ratio:3/4}body:not([data-embedded]) .rk-stage{aspect-ratio:auto;height:80dvh}}
+:fullscreen .rk-stage{aspect-ratio:auto;height:calc(100vh - 150px)}
 :fullscreen body{overflow:auto}
 .rk-stage:focus-visible{outline:1px solid var(--anatomy-muted);outline-offset:6px}
 .rk-tip{position:absolute;z-index:2;max-width:240px;padding:8px 10px;background:#0b0b0bf2;box-shadow:0 0 0 1px var(--anatomy-lo);color:var(--anatomy-text);font:12px/1.45 ui-sans-serif,system-ui,sans-serif;pointer-events:none}
@@ -85,16 +88,8 @@ const CSS = `<style>
 .rk-label:hover text,.rk-tag:hover text{fill:var(--anatomy-strong)}
 .rk-label[data-dim],.rk-tag[data-dim]{opacity:.3}
 .rk-tag text{fill:var(--anatomy-strong);paint-order:stroke;stroke:var(--anatomy-card);stroke-width:4px;stroke-linejoin:round}
-.rk-flag{pointer-events:none}
-.rk-flag-stem{stroke:var(--anatomy-lit);stroke-width:.8}
-.rk-flag-root{fill:var(--anatomy-lit)}
-.rk-flag-pin{fill:var(--anatomy-lit);stroke:var(--anatomy-card);stroke-width:2}
-.rk-flag-n{font:700 10px/1 var(--anatomy-mono);fill:#0b0b0b}
-.rk-flag-bg{fill:#0b0b0bee;stroke:var(--anatomy-lit);stroke-width:.8}
-.rk-flag-text{font:600 11px/1 var(--anatomy-mono);fill:var(--anatomy-lit)}
-.rk-below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;margin-top:18px}
-@media (max-width:760px){.rk-below{grid-template-columns:1fr}}
-.rk-card{background:var(--anatomy-card);box-shadow:0 0 0 1px var(--anatomy-lo);padding:16px 18px;min-height:150px}
+.rk-info{margin-top:18px;min-height:0}
+.rk-card{background:var(--anatomy-card);box-shadow:0 0 0 1px var(--anatomy-lo);padding:16px 18px}
 .rk-card h3{margin:2px 0 6px;color:var(--anatomy-strong);font-size:16px;font-weight:600}
 .rk-card p{margin:0 0 8px}
 .rk-panel-kicker,.rk-card-title{margin:0 0 4px;color:var(--anatomy-muted);font:500 10.5px/1.4 var(--anatomy-mono);letter-spacing:.1em;text-transform:uppercase}
@@ -102,15 +97,9 @@ const CSS = `<style>
 .rk-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}
 .rk-dl dt{color:var(--anatomy-muted)}
 .rk-dl dd{margin:0;color:var(--anatomy-strong)}
-.rk-conn,.rk-flags{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
-.rk-conn li{display:flex;align-items:baseline;gap:0;padding:5px 6px;margin:0 -6px;cursor:pointer;font-size:13px}
+.rk-conn,.rk-conn li{display:flex;align-items:baseline;gap:0;padding:5px 6px;margin:0 -6px;cursor:pointer;font-size:13px}
 .rk-conn li:hover{background:#ffffff08}
 .rk-conn b{color:var(--anatomy-strong);font-weight:500}
-.rk-flags li{display:flex;gap:10px;padding:7px 6px;margin:0 -6px;cursor:pointer;font-size:13px;line-height:1.5}
-.rk-flags li:hover{background:#ffffff08}
-.rk-flags b{color:var(--anatomy-strong)}
-.rk-flag-badge{flex:none;width:20px;height:20px;border-radius:50%;background:var(--anatomy-lit);color:#0b0b0b;font:700 10.5px/20px var(--anatomy-mono);text-align:center}
-.rk-flags li:not([data-primary]) .rk-flag-badge{width:17px;height:17px;line-height:17px;font-size:9.5px;margin:1px 1.5px 0}
 .rk-sched{margin-top:18px}
 .rk-sched summary{cursor:pointer;color:var(--anatomy-strong);font:500 11px/1 var(--anatomy-mono);letter-spacing:.1em;text-transform:uppercase;padding:12px 0}
 .rk-table-wrap{overflow-x:auto}
@@ -142,10 +131,10 @@ const body =
   CSS +
   `<figure class="iso-figure" style="margin-top:0">
 <div class="rk-bar"><div class="rk-group" role="group" aria-label="View">${viewButtons}</div><div class="rk-group" role="group" aria-label="Zoom">${zoomButtons}</div><div class="rk-group" role="group" aria-label="Cable layers">${layerButtons}</div></div>
-<div class="iso-plate"><div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Rack build</span><span class="iso-plate-corner" data-corner="title">Discussion draft · Dec 2026</span><span class="iso-plate-corner" data-corner="hint"><span class="rk-hint-turn">Drag to turn · pinch to zoom</span><span class="rk-hint-pan">Drag to pan · Fit to turn again</span></span><span class="iso-plate-corner" data-corner="readout" data-readout></span></div>
+<div class="iso-plate"><div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="hint"><span class="rk-hint-turn">Drag to turn · pinch to zoom</span><span class="rk-hint-pan">Drag to pan · Fit to turn again</span></span><span class="iso-plate-corner" data-corner="readout" data-readout></span></div>
 <div class="rk-stage" data-stage tabindex="0" aria-label="Rack drawing. Left and right arrows turn it between front and rear. Escape clears the selection.">${svg}<div class="rk-tip" data-tip hidden></div></div></div>
-<div class="rk-below"><section class="rk-card" data-panel aria-live="polite"></section><section class="rk-card"><p class="rk-card-title">Open questions</p><ol class="rk-flags" data-flags></ol></section></div>
-<details class="rk-sched"><summary>Cable schedule · click a row to find it</summary><div class="rk-table-wrap"><table><thead><tr><th>#</th><th>Layer</th><th>From</th><th>To</th><th>Carries</th></tr></thead><tbody data-schedule></tbody></table></div></details>
+<section class="rk-card rk-info" data-panel aria-live="polite"></section>
+<details class="rk-sched"><summary>Cable schedule</summary><div class="rk-table-wrap"><table><thead><tr><th>#</th><th>Layer</th><th>From</th><th>To</th><th>Carries</th></tr></thead><tbody data-schedule></tbody></table></div></details>
 </figure>`;
 
 const scene = readFileSync(join(HERE, "scene.js"), "utf8");
