@@ -83,6 +83,12 @@ const CSS = `<style>
 .rk-labels text{font:500 10.5px/1 var(--anatomy-mono);fill:var(--anatomy-text);letter-spacing:.02em}
 .rk-labels .rk-u{fill:var(--anatomy-muted)}
 .rk-leader{fill:none;stroke:var(--anatomy-lo);stroke-width:.7}
+.rk-wire .rk-leader{stroke:var(--rk-c);stroke-width:.9;opacity:.75}
+.rk-wire .rk-dot{fill:var(--rk-c)}
+.rk-wire[data-layer="video"]{--rk-c:var(--rk-video)}.rk-wire[data-layer="net"]{--rk-c:var(--rk-net)}.rk-wire[data-layer="audio"]{--rk-c:var(--rk-audio)}.rk-wire[data-layer="power"]{--rk-c:var(--rk-power)}
+.rk-wire .rk-far{fill:var(--anatomy-muted)}
+.rk-wire[data-on] text{fill:var(--anatomy-strong)}.rk-wire[data-on] .rk-leader{stroke-width:1.8;opacity:1}
+.rk-wire:hover text{fill:var(--anatomy-strong)}
 .rk-dot{fill:var(--anatomy-hi)}
 .rk-label,.rk-tag{cursor:pointer}
 .rk-label:hover text,.rk-tag:hover text{fill:var(--anatomy-strong)}
@@ -115,8 +121,8 @@ const CSS = `<style>
 
 const viewButtons = [
   ["front", "Front"],
-  ["rear", "Rear · signal flow"],
-  ["io", "Rear · rack I/O"],
+  ["rear", "Rear"],
+  ["flow", "Signal flow"],
 ]
   .map(([key, label]) => `<button type="button" class="rk-btn" data-view="${key}" aria-pressed="${key === "front"}">${label}</button>`)
   .join("");

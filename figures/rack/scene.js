@@ -771,32 +771,39 @@ const OUT_LABELS = [
 
 const PRESETS = {
   front: { label: "Front" },
-  rear: { label: "Rear · signal flow" },
-  io: { label: "Rear · rack I/O" },
+  rear: { label: "Rear · wiring" },
+  flow: { label: "Signal flow" },
+  isoFront: { label: "Front · 3D" },
 };
+// Each view's partner when dragged around: straight-on views turn to each other, 3D views to each other.
+const PAIR = { front: "rear", rear: "front", flow: "isoFront", isoFront: "flow" };
 
 const RACK_POINTS = [...boxCorners(CASE, 0, TOP + 7)];
 const DESK_POINTS = boxCorners({ x: 16, y: -8, w: 24, d: 22 }, 0, 42);
 const ALL_POINTS = [...RACK_POINTS, ...DESK_POINTS, ...boxCorners({ x: -54, y: -70, w: 112, d: 84 }, 0, 56)];
 
-function fitFor(points, az, region) {
+const ELEV_POINTS = boxCorners(CASE, 0, TOP + 7.5);
+
+function fitFor(points, az, region, el = 30) {
   const [x0, y0, x1, y1] = region;
-  const fit = fitProjection(points, x1 - x0, y1 - y0, { pad: 8, azimuth: az });
+  const fit = fitProjection(points, x1 - x0, y1 - y0, { pad: 8, azimuth: az, elevation: el });
   fit.origin = [fit.origin[0] + x0, fit.origin[1] + y0];
   const c = iso([0, 0, 20], fit);
-  return { az, scale: fit.scale, sx: c[0], sy: c[1] };
+  return { az, el, scale: fit.scale, sx: c[0], sy: c[1] };
 }
 
+const ELEV_REGION = [VIEW_W / 2 - 230, 14, VIEW_W / 2 + 230, VIEW_H - 8];
 const TARGETS = {
-  front: fitFor([...RACK_POINTS, ...DESK_POINTS], 62, [330, 40, VIEW_W - 260, VIEW_H - 16]),
-  rear: fitFor(ALL_POINTS, 242, [10, 50, VIEW_W - 10, VIEW_H - 4]),
-  io: fitFor(RACK_POINTS, 250, [200, 30, VIEW_W - 330, VIEW_H - 12]),
+  front: fitFor(ELEV_POINTS, 90, ELEV_REGION, 0),
+  rear: fitFor(ELEV_POINTS, 270, ELEV_REGION, 0),
+  isoFront: fitFor([...RACK_POINTS, ...DESK_POINTS], 62, [330, 40, VIEW_W - 260, VIEW_H - 16]),
+  flow: fitFor(ALL_POINTS, 242, [10, 50, VIEW_W - 10, VIEW_H - 4]),
 };
 
 function projectionOf(cam) {
-  const base = { origin: [0, 0], scale: cam.scale, azimuth: cam.az, elevation: 30 };
+  const base = { origin: [0, 0], scale: cam.scale, azimuth: cam.az, elevation: cam.el };
   const c = iso([0, 0, 20], base);
-  return { origin: [cam.sx - c[0], cam.sy - c[1]], scale: cam.scale, azimuth: cam.az, elevation: 30 };
+  return { origin: [cam.sx - c[0], cam.sy - c[1]], scale: cam.scale, azimuth: cam.az, elevation: cam.el };
 }
 
 // ---------- state
@@ -862,9 +869,9 @@ function focusSet() {
   return { ids, cables, ports, family };
 }
 
-function labelBlock(list, side, fx, P) {
-  const anchors = list.map((l) => ({ ...l, p: at(l.at) }));
-  const gap = 17;
+function labelBlock(list, side, fx, gap = 17) {
+  if (!list.length) return [];
+  const anchors = list.map((l) => ({ ...l, p: l.p || at(l.at) }));
   for (let i = 1; i < anchors.length; i++) anchors[i].y = Math.max(anchors[i].p[1], (anchors[i - 1].y ?? anchors[i - 1].p[1]) + gap);
   anchors[0].y = anchors[0].p[1];
   const overflow = anchors[anchors.length - 1].y - (VIEW_H - 14);
@@ -879,11 +886,11 @@ function labelBlock(list, side, fx, P) {
   });
 }
 
-function overlay(rearness, closeness) {
+function overlay(rearness, flat) {
   const out = [];
   const focus = focusSet();
   const dimmed = (id) => (focus && !focus.ids.has(id) && !(focus.family && focus.family.has(id)) ? " data-dim" : "");
-  const frontness = 1 - rearness;
+  const frontness = (1 - rearness) * (1 - flat);
   if (frontness > 0.02) {
     const lefts = FRONT_LABELS.map((l) => {
       if (!l.unit) return l;
@@ -902,7 +909,7 @@ function overlay(rearness, closeness) {
     for (const l of rights) out.push(`<g class="rk-label rk-hit" data-id="${l.id}"${dimmed(l.id)}><path class="rk-leader" d="M${l.p[0].toFixed(1)} ${l.p[1].toFixed(1)}L${l.elbow.toFixed(1)} ${l.y.toFixed(1)}L${l.x.toFixed(1)} ${l.y.toFixed(1)}"/><circle class="rk-dot" cx="${l.p[0].toFixed(1)}" cy="${l.p[1].toFixed(1)}" r="1.6"/><text x="${l.tx.toFixed(1)}" y="${(l.y + 3.5).toFixed(1)}">${l.text}</text></g>`);
     out.push(`</g>`);
   }
-  const wide = rearness * (1 - closeness);
+  const wide = rearness * (1 - flat);
   if (wide > 0.02) {
     out.push(`<g class="rk-labels" style="opacity:${wide.toFixed(3)}">`);
     for (const l of OUT_LABELS) {
@@ -911,43 +918,105 @@ function overlay(rearness, closeness) {
     }
     out.push(`</g>`);
   }
-  const near = rearness * closeness;
-  if (near > 0.02) {
-    const rights = UNITS.filter((u) => !u.spare).map((u) => {
-      const zm = (uz(u.u) + uz(u.u + u.h)) / 2;
-      const y = u.spare ? -13 : u.kind === "shelf" ? FRONT - 9 : rearOf(u);
-      return { id: u.id, text: UNIT_LABEL[u.id], u: uRange(u), at: [-BODY, y, zm] };
-    }).reverse();
-    rights.splice(rights.findIndex((r) => r.id === "ups"), 0, { id: "mc", text: "Micro Converter SDI to HDMI", at: [3.2, -14.4, uz(5) + 0.45] });
-    rights.unshift({ id: "ptz", text: "Cam 3 · Canon CR-N300", at: [-1.5, 3.5, TOP + 2] }, { id: "cosmo", text: "Cosmo C2 receiver", at: [-9, -13, TOP + 0.8] });
-    const maxX = Math.max(...RACK_POINTS.map((p) => at(p)[0]));
-    const placed = labelBlock(rights, 1, () => maxX + 26);
-    out.push(`<g class="rk-labels" style="opacity:${near.toFixed(3)}">`);
-    for (const l of placed) out.push(`<g class="rk-label rk-hit" data-id="${l.id}"${dimmed(l.id)}><path class="rk-leader" d="M${l.p[0].toFixed(1)} ${l.p[1].toFixed(1)}L${l.elbow.toFixed(1)} ${l.y.toFixed(1)}L${l.x.toFixed(1)} ${l.y.toFixed(1)}"/><circle class="rk-dot" cx="${l.p[0].toFixed(1)}" cy="${l.p[1].toFixed(1)}" r="1.6"/><text x="${l.tx.toFixed(1)}" y="${(l.y + 3.5).toFixed(1)}">${l.u ? `<tspan class="rk-u">${l.u}</tspan>  ` : ""}${l.text}</text></g>`);
+  if (flat > 0.02) out.push(elevation(rearness, flat, focus, dimmed));
+  return out.join("");
+}
+
+// ---------- straight-on views
+// Every used port gets a lead in its cable's color, out to a label that names where the other end goes.
+
+const SHORT = {
+  atem: "ATEM", hyper: "HyperDeck", resi: "Resi", nova: "NovaStar", p1: "Power-1", ups: "UPS", sw: "Switch",
+  mc: "Micro Converter", solidcom: "Solidcom case", ptz: "PTZ", cosmo: "Cosmo RX", cam1: "Cam 1",
+  propres: "ProPresenter", foh: "FOH board", wall: "Wall outlet", led: "LED wall", mon: "Booth monitor",
+  mbp: "MacBook", sdxl: "Stream Deck",
+};
+const shortPort = (id) => PORTS[id].name.replace(/ \(.*\)$/, "").replace(/^Rear outlet/, "Outlet").replace(/^Battery outlet/, "Battery out");
+const ELEV_OWNERS = new Set([...IN_RACK, ...ON_TOP]);
+
+function wireLabels(face) {
+  const list = [];
+  for (const id of Object.keys(PORTS)) {
+    const p = PORTS[id];
+    const c = USED.get(id);
+    if (!c || !ELEV_OWNERS.has(p.owner) || !state.layers.has(c.layer)) continue;
+    if (Math.sign(p.n[1]) !== face) continue;
+    const other = c.from === id ? c.to : c.from;
+    const arrow = c.from === id ? "→" : "←";
+    list.push({ port: id, layer: c.layer, cable: c.index, here: `${SHORT[p.owner]} ${shortPort(id)}`, far: `${arrow} ${SHORT[ownerOf(other)]}${ELEV_OWNERS.has(ownerOf(other)) ? ` ${shortPort(other)}` : ""}`, p: at(p.pos) });
+  }
+  return list;
+}
+
+function elevation(rearness, flat, focus) {
+  const out = [];
+  const xs = ELEV_POINTS.map((q) => at(q)[0]);
+  const left = Math.min(...xs) - 26;
+  const right = Math.max(...xs) + 26;
+  const mid = (left + right) / 2;
+  const draw = (labels, side, x, alpha, unitText) => {
+    const sorted = [...labels].sort((a, b) => a.p[1] - b.p[1] || (side < 0 ? a.p[0] - b.p[0] : b.p[0] - a.p[0]));
+    const placed = labelBlock(sorted, side, () => x, 13);
+    out.push(`<g class="rk-labels" style="opacity:${alpha.toFixed(3)}">`);
+    for (const l of placed) {
+      const lead = `M${l.p[0].toFixed(1)} ${l.p[1].toFixed(1)}L${l.elbow.toFixed(1)} ${l.y.toFixed(1)}L${l.x.toFixed(1)} ${l.y.toFixed(1)}`;
+      const dot = `<circle class="rk-dot" cx="${l.p[0].toFixed(1)}" cy="${l.p[1].toFixed(1)}" r="1.4"/>`;
+      const text = `<text x="${l.tx.toFixed(1)}" y="${(l.y + 3.5).toFixed(1)}" text-anchor="${l.anchor}">${unitText(l)}</text>`;
+      if (l.port) {
+        const on = focus && focus.ports.has(l.port);
+        out.push(`<g class="rk-label rk-wire" data-port="${l.port}" data-layer="${l.layer}"${on ? " data-on" : focus ? " data-dim" : ""}><path class="rk-leader" d="${lead}"/>${dot}${text}</g>`);
+      } else {
+        const dim = focus && !focus.ids.has(l.id) && !(focus.family && focus.family.has(l.id));
+        out.push(`<g class="rk-label rk-hit" data-id="${l.id}"${dim ? " data-dim" : ""}><path class="rk-leader" d="${lead}"/>${dot}${text}</g>`);
+      }
+    }
     out.push(`</g>`);
+  };
+  const wireText = (l) => `${esc(l.here)} <tspan class="rk-far">${esc(l.far)}</tspan>`;
+  const front = flat * (1 - rearness);
+  if (front > 0.02) {
+    const units = UNITS.filter((u) => !u.spare).map((u) => {
+      const zm = (uz(u.u) + uz(u.u + u.h)) / 2;
+      return { id: u.id, text: UNIT_LABEL[u.id], u: uRange(u), at: [-RAIL - 0.45, FRONT, zm] };
+    });
+    units.push({ id: "ptz", text: "Cam 3 · Canon CR-N300", at: [-3.3, 6.8, TOP + 4] }, { id: "cosmo", text: "Cosmo C2 receiver", at: [-6, -9.5, TOP + 1.2] });
+    for (const l of units) l.p = at(l.at);
+    draw(units, -1, left, front, (l) => `${l.u ? `<tspan class="rk-u">${l.u}</tspan>  ` : ""}${esc(l.text)}`);
+    draw(wireLabels(1), 1, right, front, wireText);
+  }
+  const rear = flat * rearness;
+  if (rear > 0.02) {
+    const wires = wireLabels(-1);
+    draw(wires.filter((l) => l.p[0] < mid), -1, left, rear, wireText);
+    draw(wires.filter((l) => l.p[0] >= mid), 1, right, rear, wireText);
   }
   return out.join("");
 }
 
-function cablesSvg(rearness, focus) {
+// In the straight-on rear view only the picked cable is drawn, and only when it stays inside the rack.
+function cablesSvg(rearness, flat, focus) {
   if (rearness < 0.02) return "";
+  const solid = 1 - flat;
   const out = [`<g class="rk-cables" style="opacity:${rearness.toFixed(3)}">`];
+  const inside = (c) => ELEV_OWNERS.has(ownerOf(c.from)) && ELEV_OWNERS.has(ownerOf(c.to));
   CABLES.forEach((c, i) => {
     if (!state.layers.has(c.layer)) return;
+    const alpha = focus && focus.cables.has(i) && inside(c) ? 1 : solid;
+    if (alpha < 0.02) return;
     const pts = ROUTES[i].map(at);
     const on = focus ? focus.cables.has(i) : false;
     const dim = focus && !on;
     const d = pathOf(pts);
     const ends = [pts[0], pts[pts.length - 1]].map(([x, y]) => `<circle class="rk-end" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 2.2 : 1.5}"/>`).join("");
-    out.push(`<g class="rk-cable" data-cable="${i}" data-layer="${c.layer}"${c.style ? ` data-style="${c.style}"` : ""}${on ? " data-on" : ""}${dim ? " data-dim" : ""}><path class="rk-cable-hit" d="${d}"/><path class="rk-cable-line" d="${d}"/>${ends}</g>`);
+    out.push(`<g class="rk-cable" data-cable="${i}" data-layer="${c.layer}"${c.style ? ` data-style="${c.style}"` : ""}${on ? " data-on" : ""}${dim ? " data-dim" : ""}${alpha < 1 ? ` style="opacity:${alpha.toFixed(3)}"` : ""}><path class="rk-cable-hit" d="${d}"/><path class="rk-cable-line" d="${d}"/>${ends}</g>`);
   });
-  if (state.layers.has("video")) {
+  if (state.layers.has("video") && solid > 0.02) {
     for (const w of WIRELESS) {
       const mid = [(w.from[0] + RX_ANTENNA[0]) / 2, (w.from[1] + RX_ANTENNA[1]) / 2, Math.max(w.from[2], RX_ANTENNA[2]) + 14];
       const pts = bezier(w.from, mid, mid, RX_ANTENNA, 24).map(at);
       const on = focus && (focus.ids.has(w.owner) && focus.ids.has("cosmo"));
       const dim = focus && !on;
-      out.push(`<g class="rk-cable rk-hit" data-id="${w.owner}" data-layer="video" data-style="air"${on ? " data-on" : ""}${dim ? " data-dim" : ""}><path class="rk-cable-line" d="${pathOf(pts)}"/></g>`);
+      out.push(`<g class="rk-cable rk-hit" data-id="${w.owner}" data-layer="video" data-style="air"${on ? " data-on" : ""}${dim ? " data-dim" : ""} style="opacity:${solid.toFixed(3)}"><path class="rk-cable-line" d="${pathOf(pts)}"/></g>`);
     }
   }
   out.push(`</g>`);
@@ -959,22 +1028,21 @@ function render() {
   const a = state.cam.az * RAD;
   VIEWER = [Math.cos(a), Math.sin(a)];
   const rearness = smoothstep(0.25, -0.6, VIEWER[1]);
-  const closeness = clamp((state.cam.scale - TARGETS.rear.scale) / (TARGETS.io.scale - TARGETS.rear.scale || 1), 0, 1);
-  NEAR_WALL = lerp(1, 0.22, rearness);
+  const flat = clamp(1 - state.cam.el / 30, 0, 1);
+  const solid = 1 - flat;
+  NEAR_WALL = lerp(1, 0.22, rearness * solid);
   const focus = focusSet();
   const parts = [];
   const floor = { x: -60, y: -76, w: 124, d: 96, r: 3 };
-  if (rearness > 0.02) parts.push(`<g style="opacity:${rearness.toFixed(3)}"><path class="rk-floor" d="${planOutline(floor, 0, P)}"/></g>`);
-  const objects = [
-    { depth: depthOf([0, 0, 20], P), svg: drawRack() },
-    { depth: depthOf([28, 3, 20], P), svg: desk() },
-  ];
-  const ghost = rearness * (1 - 0.75 * closeness);
+  if (rearness * solid > 0.02) parts.push(`<g style="opacity:${(rearness * solid).toFixed(3)}"><path class="rk-floor" d="${planOutline(floor, 0, P)}"/></g>`);
+  const objects = [{ depth: depthOf([0, 0, 20], P), svg: drawRack() }];
+  if (solid > 0.02) objects.push({ depth: depthOf([28, 3, 20], P), svg: `<g style="opacity:${solid.toFixed(3)}">${desk()}</g>` });
+  const ghost = rearness * solid;
   if (ghost > 0.02) for (const o of outside()) objects.push({ depth: o.depth, svg: `<g style="opacity:${ghost.toFixed(3)}">${o.svg}</g>` });
   objects.sort((x, y) => x.depth - y.depth);
   parts.push(...objects.map((o) => o.svg));
-  parts.push(cablesSvg(rearness, focus));
-  parts.push(overlay(rearness, closeness));
+  parts.push(cablesSvg(rearness, flat, focus));
+  parts.push(overlay(rearness, flat));
   sceneLayer.innerHTML = parts.join("");
   sceneLayer.toggleAttribute("data-focus", Boolean(focus));
   if (focus) {
@@ -999,7 +1067,7 @@ function tick(now) {
   last = now;
   const k = still.matches ? 1 : 1 - Math.exp(-dt / 0.2);
   let moving = false;
-  for (const key of ["az", "scale", "sx", "sy"]) {
+  for (const key of ["az", "el", "scale", "sx", "sy"]) {
     const diff = state.goal[key] - state.cam[key];
     const tol = key === "scale" ? 1e-4 : 0.02;
     if (Math.abs(diff) > tol) {
@@ -1220,9 +1288,9 @@ stage.addEventListener("pointermove", (event) => {
     const per = 300 / Math.max(320, svg.getBoundingClientRect().width);
     const az = drag.az - dx * per;
     const t = smoothstep(0.25, -0.6, Math.sin(az * RAD));
-    const from = TARGETS.front;
-    const to = TARGETS[drag.closeup ? "io" : "rear"];
-    state.goal = { az, scale: lerp(from.scale, to.scale, t), sx: lerp(from.sx, to.sx, t), sy: lerp(from.sy, to.sy, t) };
+    const from = TARGETS[drag.flat ? "front" : "isoFront"];
+    const to = TARGETS[drag.flat ? "rear" : "flow"];
+    state.goal = { az, el: from.el, scale: lerp(from.scale, to.scale, t), sx: lerp(from.sx, to.sx, t), sy: lerp(from.sy, to.sy, t) };
     state.cam = { ...state.goal };
     run();
     return;
@@ -1258,7 +1326,7 @@ stage.addEventListener("pointerdown", (event) => {
   if (pointers.size === 2) return startPinch();
   if (pointers.size > 2) return;
   const pan = zoom.k > 1.01;
-  drag = { x: event.clientX, y: event.clientY, az: state.cam.az, zx: zoom.x, zy: zoom.y, pan, moved: false, id: event.pointerId, closeup: state.view === "io", target: targetOf(event.target) };
+  drag = { x: event.clientX, y: event.clientY, az: state.cam.az, zx: zoom.x, zy: zoom.y, pan, moved: false, id: event.pointerId, flat: state.view === "front" || state.view === "rear", target: targetOf(event.target) };
 });
 const release = (event) => {
   pointers.delete(event.pointerId);
@@ -1272,7 +1340,7 @@ const release = (event) => {
   if (was.moved) {
     if (!was.pan) {
       const facing = Math.sin(state.cam.az * RAD);
-      setView(facing > 0 ? "front" : was.closeup ? "io" : "rear");
+      setView(was.flat ? (facing > 0 ? "front" : "rear") : facing > 0 ? "isoFront" : "flow");
     }
     return;
   }
@@ -1291,7 +1359,7 @@ stage.addEventListener("pointercancel", (event) => {
 stage.addEventListener("keydown", (event) => {
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault();
-    setView(state.view === "front" ? "rear" : "front");
+    setView(PAIR[state.view]);
   }
   if (event.key === "+" || event.key === "=") zoomAt(center(), zoom.k * 1.5);
   if (event.key === "-" || event.key === "_") zoomAt(center(), zoom.k / 1.5);
@@ -1311,6 +1379,7 @@ for (const b of document.querySelectorAll("[data-layer-toggle]")) {
     else state.layers.add(key);
     b.setAttribute("aria-pressed", String(state.layers.has(key)));
     if (state.view === "front") setView("rear");
+    if (state.view === "isoFront") setView("flow");
     render();
   });
 }
@@ -1322,6 +1391,7 @@ document.addEventListener("click", (event) => {
     state.layers.add(CABLES[index].layer);
     for (const b of document.querySelectorAll("[data-layer-toggle]")) b.setAttribute("aria-pressed", String(state.layers.has(b.dataset.layerToggle)));
     if (state.view === "front") setView("rear");
+    if (state.view === "isoFront") setView("flow");
     refreshPanel();
     render();
     if (row.dataset.row !== undefined) stage.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "center" });
