@@ -32,8 +32,17 @@ const CSS = `<style>
 [data-layer="audio"].rk-chip-dot{background:var(--rk-audio)}
 [data-layer="power"].rk-chip-dot{background:var(--rk-power)}
 .iso-plate{padding:46px 20px 44px}
-.rk-stage{position:relative;touch-action:pan-y;cursor:grab;outline:none;-webkit-user-select:none;user-select:none}
+.rk-stage{position:relative;touch-action:pan-y;overflow:hidden;cursor:grab;outline:none;-webkit-user-select:none;user-select:none}
 .rk-stage:active{cursor:grabbing}
+.rk-stage[data-zoomed]{touch-action:none;cursor:move}
+.rk-hint-pan{display:none}
+.iso-plate:has(.rk-stage[data-zoomed]) .rk-hint-turn{display:none}
+.iso-plate:has(.rk-stage[data-zoomed]) .rk-hint-pan{display:inline}
+.rk-icon{min-width:34px;justify-content:center;font-size:15px;padding:6px 10px}
+.rk-btn:disabled{opacity:.35;cursor:default}
+.rk-btn[hidden]{display:none}
+:fullscreen .iso-page{width:min(1400px,100% - 32px);margin:16px auto}
+:fullscreen body{overflow:auto}
 .rk-stage:focus-visible{outline:1px solid var(--anatomy-muted);outline-offset:6px}
 .rk-tip{position:absolute;z-index:2;max-width:240px;padding:8px 10px;background:#0b0b0bf2;box-shadow:0 0 0 1px var(--anatomy-lo);color:var(--anatomy-text);font:12px/1.45 ui-sans-serif,system-ui,sans-serif;pointer-events:none}
 .rk-tip b{color:var(--anatomy-strong);font-weight:600}
@@ -112,7 +121,7 @@ const CSS = `<style>
 .rk-sched tr{cursor:pointer}
 .rk-sched tbody tr:hover,.rk-sched tr[data-on]{background:#ffffff0a}
 .rk-num{color:var(--anatomy-muted);font-family:var(--anatomy-mono)}
-@media (max-width:560px){.iso-plate{padding:44px 6px 60px}}
+@media (max-width:560px){.iso-plate{padding:40px 4px 56px}.rk-bar{gap:8px}.rk-btn{padding:8px 9px;font-size:10px}}
 </style>`;
 
 const viewButtons = [
@@ -123,6 +132,8 @@ const viewButtons = [
   .map(([key, label]) => `<button type="button" class="rk-btn" data-view="${key}" aria-pressed="${key === "front"}">${label}</button>`)
   .join("");
 
+const zoomButtons = `<button type="button" class="rk-btn rk-icon" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="rk-btn rk-icon" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="rk-btn" data-zoom="fit" disabled>Fit</button><button type="button" class="rk-btn" data-fullscreen>Full screen</button>`;
+
 const layerButtons = LAYERS.map(([key, label]) => `<button type="button" class="rk-btn" data-layer-toggle="${key}" aria-pressed="true"><span class="rk-chip-dot" data-layer="${key}"></span>${label}</button>`).join("");
 
 const svg = `<svg class="iso-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" role="img" aria-label="Isometric drawing of an 18U rolling rack case and the gear around it. The front view labels every unit. The rear views show every cable, colored by video, network, audio and power, running from the cameras, ProPresenter and FOH board into the switcher, and from the switcher out to the recorder, encoder, LED wall and booth monitor."><g data-scene></g></svg>`;
@@ -130,8 +141,8 @@ const svg = `<svg class="iso-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" role="img" a
 const body =
   CSS +
   `<figure class="iso-figure" style="margin-top:0">
-<div class="rk-bar"><div class="rk-group" role="group" aria-label="View">${viewButtons}</div><div class="rk-group" role="group" aria-label="Cable layers">${layerButtons}</div></div>
-<div class="iso-plate"><div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Rack build</span><span class="iso-plate-corner" data-corner="title">Discussion draft · Dec 2026</span><span class="iso-plate-corner" data-corner="hint">Drag to turn · click any piece</span><span class="iso-plate-corner" data-corner="readout" data-readout></span></div>
+<div class="rk-bar"><div class="rk-group" role="group" aria-label="View">${viewButtons}</div><div class="rk-group" role="group" aria-label="Zoom">${zoomButtons}</div><div class="rk-group" role="group" aria-label="Cable layers">${layerButtons}</div></div>
+<div class="iso-plate"><div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Rack build</span><span class="iso-plate-corner" data-corner="title">Discussion draft · Dec 2026</span><span class="iso-plate-corner" data-corner="hint"><span class="rk-hint-turn">Drag to turn · pinch to zoom</span><span class="rk-hint-pan">Drag to pan · Fit to turn again</span></span><span class="iso-plate-corner" data-corner="readout" data-readout></span></div>
 <div class="rk-stage" data-stage tabindex="0" aria-label="Rack drawing. Left and right arrows turn it between front and rear. Escape clears the selection.">${svg}<div class="rk-tip" data-tip hidden></div></div></div>
 <div class="rk-below"><section class="rk-card" data-panel aria-live="polite"></section><section class="rk-card"><p class="rk-card-title">Open questions</p><ol class="rk-flags" data-flags></ol></section></div>
 <details class="rk-sched"><summary>Cable schedule · click a row to find it</summary><div class="rk-table-wrap"><table><thead><tr><th>#</th><th>Layer</th><th>From</th><th>To</th><th>Carries</th></tr></thead><tbody data-schedule></tbody></table></div></details>

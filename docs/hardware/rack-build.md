@@ -14,7 +14,7 @@ A working drawing of the proposed rolling rack for the livestream upgrade. It is
 - **Rear · signal flow** turns the rack around and shows every cable from the cameras, ProPresenter and FOH board into the switcher, and from the switcher out to the recorder, encoder, LED wall and booth monitor.
 - **Rear · rack I/O** zooms in on the back panels.
 
-Drag the drawing to turn it. Click any unit, cable or port to see what it connects to, and use the layer buttons to show one system at a time. The cable schedule under the drawing lists every run.
+Drag the drawing to turn it. Pinch to zoom on a phone or trackpad, or use the + and − buttons, then drag to pan. Click any unit, cable or port to see what it connects to, and use the layer buttons to show one system at a time. The cable schedule under the drawing lists every run.
 
 <iframe class="figure-embed" src="../../figures/rack.html" title="Interactive isometric drawing of the livestream rack, front and rear, with every cable" loading="lazy"></iframe>
 

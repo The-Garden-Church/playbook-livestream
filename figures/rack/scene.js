@@ -1069,7 +1069,7 @@ const portText = (id) => `${nameOf(ownerOf(id))}, ${PORTS[id].name}`;
 
 function panelFor(target) {
   if (!target) {
-    return `<p class="rk-panel-kicker">Discussion draft</p><h3>ProX 18U rolling rack</h3><p>Drag the drawing, or use the buttons, to turn the rack from the front to the back. Click any piece, cable or port to see what it connects to. Click empty space to clear.</p><p class="rk-muted">Port layouts are simplified, and only the ports in use are colored.</p>`;
+    return `<p class="rk-panel-kicker">Discussion draft</p><h3>ProX 18U rolling rack</h3><p>Drag the drawing, or use the buttons, to turn the rack from the front to the back. Pinch or use + and − to zoom, then drag to pan. Tap any piece, cable or port to see what it connects to. Tap empty space to clear.</p><p class="rk-muted">Port layouts are simplified, and only the ports in use are colored.</p>`;
   }
   if (target.cable !== undefined) {
     const c = CABLES[target.cable];
@@ -1130,23 +1130,115 @@ function tipText(t) {
   return info ? `<b>${esc(info.name)}</b><br><span>${esc(info.where)}</span>` : "";
 }
 
+// ---------- zoom and pan
+// A view transform on top of the camera, in viewBox units. At 1x a drag turns the rack; zoomed in, a drag pans.
+
+const MAX_ZOOM = 5;
+const zoom = { k: 1, x: 0, y: 0 };
+
+function applyZoom() {
+  zoom.k = clamp(zoom.k, 1, MAX_ZOOM);
+  zoom.x = clamp(zoom.x, VIEW_W * (1 - zoom.k), 0);
+  zoom.y = clamp(zoom.y, VIEW_H * (1 - zoom.k), 0);
+  sceneLayer.setAttribute("transform", `translate(${zoom.x.toFixed(2)} ${zoom.y.toFixed(2)}) scale(${zoom.k.toFixed(4)})`);
+  stage.toggleAttribute("data-zoomed", zoom.k > 1.01);
+  const reset = document.querySelector("[data-zoom='fit']");
+  if (reset) reset.disabled = zoom.k <= 1.01;
+}
+
+function viewPoint(clientX, clientY) {
+  const box = svg.getBoundingClientRect();
+  return [((clientX - box.left) / box.width) * VIEW_W, ((clientY - box.top) / box.height) * VIEW_H];
+}
+
+function zoomAt([px, py], k) {
+  const next = clamp(k, 1, MAX_ZOOM);
+  zoom.x = px - (px - zoom.x) * (next / zoom.k);
+  zoom.y = py - (py - zoom.y) * (next / zoom.k);
+  zoom.k = next;
+  applyZoom();
+}
+
+const center = () => [VIEW_W / 2, VIEW_H / 2];
+
+stage.addEventListener(
+  "wheel",
+  (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    zoomAt(viewPoint(event.clientX, event.clientY), zoom.k * Math.exp(-event.deltaY * 0.0025));
+  },
+  { passive: false },
+);
+
+for (const b of document.querySelectorAll("[data-zoom]")) {
+  b.addEventListener("click", () => {
+    const how = b.dataset.zoom;
+    if (how === "in") zoomAt(center(), zoom.k * 1.5);
+    if (how === "out") zoomAt(center(), zoom.k / 1.5);
+    if (how === "fit") zoomAt(center(), 1);
+  });
+}
+
+const fullButton = document.querySelector("[data-fullscreen]");
+if (fullButton) {
+  const embedded = window.top !== window;
+  const canFull = !embedded && document.fullscreenEnabled;
+  if (!embedded && !canFull) fullButton.hidden = true;
+  fullButton.addEventListener("click", () => {
+    if (embedded) window.open(location.href, "_blank", "noopener");
+    else if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  });
+}
+
+// ---------- pointer input
+
+const pointers = new Map();
 let drag = null;
+let pinch = null;
 let hoverFrame = 0;
+
+function startPinch() {
+  const [a, b] = [...pointers.values()];
+  pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: viewPoint((a.x + b.x) / 2, (a.y + b.y) / 2), k: zoom.k, x: zoom.x, y: zoom.y };
+  drag = null;
+  tip.hidden = true;
+}
+
 stage.addEventListener("pointermove", (event) => {
+  if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pinch && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()];
+    const k = clamp(pinch.k * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.dist), 1, MAX_ZOOM);
+    const mid = viewPoint((a.x + b.x) / 2, (a.y + b.y) / 2);
+    zoom.k = k;
+    zoom.x = mid[0] - (pinch.mid[0] - pinch.x) * (k / pinch.k);
+    zoom.y = mid[1] - (pinch.mid[1] - pinch.y) * (k / pinch.k);
+    applyZoom();
+    return;
+  }
   if (drag) {
     const dx = event.clientX - drag.x;
-    if (Math.abs(dx) > 4) drag.moved = true;
-    if (drag.moved) {
-      const per = 300 / Math.max(320, svg.getBoundingClientRect().width);
-      const az = drag.az - dx * per;
-      const t = smoothstep(0.25, -0.6, Math.sin(az * RAD));
-      const from = TARGETS.front;
-      const to = TARGETS[drag.closeup ? "io" : "rear"];
-      state.goal = { az, scale: lerp(from.scale, to.scale, t), sx: lerp(from.sx, to.sx, t), sy: lerp(from.sy, to.sy, t) };
-      state.cam = { ...state.goal };
-      tip.hidden = true;
-      run();
+    const dy = event.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 5) drag.moved = true;
+    if (!drag.moved) return;
+    tip.hidden = true;
+    if (drag.pan) {
+      const box = svg.getBoundingClientRect();
+      zoom.x = drag.zx + (dx / box.width) * VIEW_W;
+      zoom.y = drag.zy + (dy / box.height) * VIEW_H;
+      applyZoom();
+      return;
     }
+    const per = 300 / Math.max(320, svg.getBoundingClientRect().width);
+    const az = drag.az - dx * per;
+    const t = smoothstep(0.25, -0.6, Math.sin(az * RAD));
+    const from = TARGETS.front;
+    const to = TARGETS[drag.closeup ? "io" : "rear"];
+    state.goal = { az, scale: lerp(from.scale, to.scale, t), sx: lerp(from.sx, to.sx, t), sy: lerp(from.sy, to.sy, t) };
+    state.cam = { ...state.goal };
+    run();
     return;
   }
   if (event.pointerType !== "mouse") return;
@@ -1174,16 +1266,28 @@ stage.addEventListener("pointerleave", () => {
   }
 });
 stage.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0) return;
-  drag = { x: event.clientX, az: state.cam.az, moved: false, id: event.pointerId, closeup: state.view === "io", target: targetOf(event.target) };
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  stage.setPointerCapture(event.pointerId);
+  if (pointers.size === 2) return startPinch();
+  if (pointers.size > 2) return;
+  const pan = zoom.k > 1.01;
+  drag = { x: event.clientX, y: event.clientY, az: state.cam.az, zx: zoom.x, zy: zoom.y, pan, moved: false, id: event.pointerId, closeup: state.view === "io", target: targetOf(event.target) };
 });
 const release = (event) => {
+  pointers.delete(event.pointerId);
+  if (pinch) {
+    if (pointers.size < 2) pinch = null;
+    return;
+  }
   if (!drag || event.pointerId !== drag.id) return;
   const was = drag;
   drag = null;
   if (was.moved) {
-    const facing = Math.sin(state.cam.az * RAD);
-    setView(facing > 0 ? "front" : was.closeup ? "io" : "rear");
+    if (!was.pan) {
+      const facing = Math.sin(state.cam.az * RAD);
+      setView(facing > 0 ? "front" : was.closeup ? "io" : "rear");
+    }
     return;
   }
   const t = was.target;
@@ -1193,12 +1297,19 @@ const release = (event) => {
   render();
 };
 stage.addEventListener("pointerup", release);
-stage.addEventListener("pointercancel", () => (drag = null));
+stage.addEventListener("pointercancel", (event) => {
+  pointers.delete(event.pointerId);
+  if (pointers.size < 2) pinch = null;
+  drag = null;
+});
 stage.addEventListener("keydown", (event) => {
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault();
     setView(state.view === "front" ? "rear" : "front");
   }
+  if (event.key === "+" || event.key === "=") zoomAt(center(), zoom.k * 1.5);
+  if (event.key === "-" || event.key === "_") zoomAt(center(), zoom.k / 1.5);
+  if (event.key === "0") zoomAt(center(), 1);
   if (event.key === "Escape") {
     state.pick = null;
     refreshPanel();
@@ -1259,4 +1370,5 @@ flagList();
 refreshPanel();
 setView("front");
 state.cam = { ...state.goal };
+applyZoom();
 render();
